@@ -221,7 +221,7 @@ async function startPano(p,i){
   const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
   const cam=new T.PerspectiveCamera(small()&&innerHeight>innerWidth?85:75,1,.1,10), sc=new T.Scene(), sfx=(location.hash.match(/\d([a-z])$/)||['',''])[1], cube=!sfx&&D.cube?.[i];
   const L=new T.TextureLoader(), an=r.capabilities.getMaxAnisotropy();
-  const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${i}_${small()?'m_':''}${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
+  const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${cube.f??i}_${small()?'m_':''}${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
   for(const t of texs){t.colorSpace=T.SRGBColorSpace; t.anisotropy=an;}   // sharpest the graphics card offers
   if(!p.isConnected){r.dispose();texs.forEach(t=>t.dispose());return;}
   p.innerHTML=''; p.append(r.domElement);
