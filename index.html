@@ -36,6 +36,8 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 .hov{opacity:.45}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @keyframes pulse{from{opacity:.65}to{opacity:1}}
+.seatglow{fill:#5ad1ff66;stroke:#d8f6ff;stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 0 8px #5ad1ff) drop-shadow(0 0 20px #5ad1ff);pointer-events:none;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{fill:#5ad1ff33;stroke:#9fe6ff;stroke-width:2;animation:none}
+@keyframes pulse{50%{fill:#5ad1ff99}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
 .dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{fill:#fff;stroke:var(--neon);stroke-width:5;filter:drop-shadow(0 0 6px var(--neon))}
 #scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;display:flex;scrollbar-width:thin}
 #scroll img{flex:none;height:100%;width:auto;max-width:none;margin:auto;display:block}
@@ -117,11 +119,17 @@ async function show(next,focus,dir){            // dir 1 = going in at focus (0.
 function light(s,k,cls){                        // drawn once on a canvas: 1,384 blurred SVG dots crashed iPhones
   const pic=s.parentNode; pic.querySelector('canvas.'+cls)?.remove(); if(!k) return;
   const O=D.overview, c=document.createElement('canvas'), dpr=Math.min(devicePixelRatio||1,2), W=pic.clientWidth, H=pic.clientHeight;
-  c.className=cls; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'), sx=W*dpr/O.w, sy=H*dpr/O.h, r=Math.max(1.2,3.6*sx);
-  g.fillStyle='#5ad1ff'; g.shadowColor='#5ad1ff'; g.shadowBlur=8*sx+4;
-  g.beginPath(); for(const [x,y] of O.pts[k]){g.moveTo(x*sx+r,y*sy);g.arc(x*sx,y*sy,r,0,7);} g.fill();
+  c.className=cls; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'), sx=W*dpr/O.w, sy=H*dpr/O.h, P=O.pts[k];
+  const gap=light.gap[k]??=(()=>{const d=P.slice(0,300).map(([x,y])=>{let m=1e9;for(const [u,v] of P){const e=(u-x)**2+(v-y)**2;if(e>0&&e<m)m=e;}return Math.sqrt(m);}).sort((a,b)=>a-b);return d[d.length>>1]||6;})();
+  const r=Math.max(1.5,gap*.62*sx), hov=cls==='hov';
+  g.shadowColor='#3ab8ff'; g.shadowBlur=(hov?18:46)*dpr; g.fillStyle=hov?'#5ad1ff22':'#5ad1ff38';   // the aura: the section's area, edges blurred away, no line
+  g.beginPath(); O.polys[k].forEach(([x,y],j)=>g[j?'lineTo':'moveTo'](x*sx,y*sy)); g.closePath(); g.fill(); g.fill();
+  g.shadowBlur=(hov?6:12)*dpr; g.fillStyle=hov?'#5ad1ff99':'#7fdcff';                              // every seat lit, close enough to read as one glowing block
+  g.beginPath(); for(const [x,y] of P){g.moveTo(x*sx+r,y*sy);g.arc(x*sx,y*sy,r,0,7);} g.fill();
+  if(!hov){g.shadowBlur=0; g.fillStyle='#e9fbffaa'; const q=r*.45; g.beginPath(); for(const [x,y] of P){g.moveTo(x*sx+q,y*sy);g.arc(x*sx,y*sy,q,0,7);} g.fill();}   // bright cores
   pic.insertBefore(c,s);
 }
+light.gap={};
 function pickSec(s,k){
   if(selSec===k) return enterSec(k);
   selSec=k; light(s,k,'lit'); light(s,null,'hov'); s.querySelectorAll('.slab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
@@ -141,11 +149,13 @@ function build(v){
     s.append(hits,labels); d.append(s); return d;}
   if(v.t==='s'){const S=D.sections[v.k], d=picEl(src.sec(v.k),S.w,S.h), s=svgEl('svg',{viewBox:`0 0 ${S.w} ${S.h}`});
     s.innerHTML=S.seats.map(([i,x,y])=>`<circle class="dot${has.has(i)?' ok':''}" data-i="${i}" cx="${x}" cy="${y}" r="${S.r}"/>`).join('');
-    const near=e=>{const r=s.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h; let b=null,bd=(S.r*3)**2;
-      for(const q of S.seats){const dd=(q[1]-x)**2+(q[2]-y)**2; if(dd<bd){bd=dd;b=q;}} return b;};
-    s.onpointermove=e=>{if(e.pointerType!=='mouse')return;const q=near(e),t=$('tip');if(!q){t.hidden=true;return;}const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
+    const mid=i=>{const p=S.shapes[i];let x=0,y=0;for(let j=0;j<p.length;j+=2){x+=p[j];y+=p[j+1];}return [x*2/p.length,y*2/p.length];};
+    const near=e=>{const r=s.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h; let b=null,bd=(S.r*6)**2;   // the chair nearest the finger, generous reach
+      for(const q of S.seats){const [u,v]=mid(q[0]),dd=(u-x)**2+(v-y)**2; if(dd<bd){bd=dd;b=q;}} return b;};
+    const glow=(q,cls)=>{s.querySelector('.seatglow.'+cls)?.remove(); if(!q) return; const p=S.shapes[q[0]], g=svgEl('polygon',{class:'seatglow '+cls,points:p.join(' ')}); s.append(g);};
+    s.onpointerleave=()=>{$('tip').hidden=true; glow(null,'hov');};
+    s.onpointermove=e=>{if(e.pointerType!=='mouse')return;const q=near(e),t=$('tip');glow(q&&q[0]!==sel?.[0]?q:null,'hov');if(!q){t.hidden=true;return;}const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
       t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
-    s.onpointerleave=()=>$('tip').hidden=true;
     s.onclick=e=>{const q=near(e); if(!q) return; if(sel?.[0]===q[0]&&has.has(q[0])) return goSeat(q); pick(s,q);};
     d.append(s);return d;}
   if(pano.has(v.i)){const p=document.createElement('div');p.id='pano';return p;}
@@ -154,6 +164,7 @@ function build(v){
 }
 
 function pick(s,q){sel=q;s.querySelectorAll('.on').forEach(c=>c.classList.remove('on'));s.querySelector(`[data-i="${q[0]}"]`).classList.add('on');
+  s.querySelectorAll('.seatglow').forEach(g=>g.remove()); s.append(svgEl('polygon',{class:'seatglow sel',points:D.sections[state.k].shapes[q[0]].join(' ')}));   // the whole chair lights up
   $('chipT').textContent=label(q[0]);$('go').disabled=!has.has(q[0]);$('go').textContent=has.has(q[0])?'See the view ›':'Picture coming soon';$('chip').hidden=false; navUI();}
 function goSeat(q){const S=D.sections[state.k];show({t:'e',i:q[0],k:state.k},[q[1]/S.w,q[2]/S.h],1);}
 $('go').onclick=()=>sel&&goSeat(sel);
