@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Theater seat view</title>
+<meta name="claude:search" content="A view-from-your-seat guide for a theater hall. Pick a section on the hall picture, where the chosen section lights up in glowing blue, then a seat, and look around the 360° view or wide picture from that seat. Dark, futuristic look with neon glow and a zoom-blur move between steps, like the seat-view tools on ticket sites.">
+<style>
+/* VOICE  the house a second before the show, seen through a heads-up display
+   IDEA   a holographic seat map: the hall is real, the light you choose with is neon
+   PICTURE the hall rendered from the venue model fills the screen at every step
+   COLOUR  black #05070c, ink #eaf2ff, neon ice-blue #5ad1ff (from the logo artwork)
+   TYPE    Sofia Sans (Greek and Latin), four sizes; LAYOUT: a thin glass top bar with the logo, the picture takes the rest */
+:root{color-scheme:dark;--bg:#05070c;--ink:#eaf2ff;--dim:#8fa3bf;--neon:#5ad1ff;--glass:#0b1220cc}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Sofia Sans',system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;800&display=swap">
+</head>
+<body>
+
+
+<style>
+main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#0c1830,var(--bg) 70%)}
+.pic{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.pic img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.pic svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.hit{fill:transparent;cursor:pointer;outline:none}
+.slab{fill:#eaf2ffcc;font:800 30px 'Sofia Sans',sans-serif;text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:#000c;stroke-width:6;transition:fill .3s}
+.slab.on{fill:#fff;filter:drop-shadow(0 0 10px var(--neon))}
+.pic canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lit{animation:rise .45s ease-out both,pulse 1.6s .45s ease-in-out infinite alternate}
+.hov{opacity:.45}
+@keyframes rise{from{opacity:0}to{opacity:1}}
+@keyframes pulse{from{opacity:.65}to{opacity:1}}
+.dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{fill:#fff;stroke:var(--neon);stroke-width:5;filter:drop-shadow(0 0 6px var(--neon))}
+#scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;display:flex;scrollbar-width:thin}
+#scroll img{flex:none;height:100%;width:auto;max-width:none;margin:auto;display:block}
+#pano{position:absolute;inset:0;background:#000;touch-action:none;cursor:grab}
+.fx{position:absolute;pointer-events:none;will-change:transform,opacity}
+.chip{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--glass);border:1px solid #5ad1ff66;border-radius:28px;padding:6px 6px 6px 18px;white-space:nowrap;backdrop-filter:blur(8px);box-shadow:0 0 24px #5ad1ff33}
+.chip[hidden],#tools[hidden],#tip[hidden],#load[hidden]{display:none}
+.chip button,#tools button{min-height:44px;border-radius:22px;border:0;background:var(--neon);color:#021018;font-weight:800;padding:0 18px;box-shadow:0 0 16px #5ad1ff88}
+.chip button:disabled{background:#26324a;color:#9fb0c8;box-shadow:none;cursor:default}
+#tools{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none}
+#tools>*{pointer-events:auto}
+#tools .ghost{background:var(--glass);color:var(--ink);border:1px solid #5ad1ff55;box-shadow:none;backdrop-filter:blur(8px)}
+#tools .ghost:disabled{opacity:.35}
+#tip{position:absolute;pointer-events:none;background:var(--glass);border:1px solid var(--neon);color:var(--ink);font:700 13px 'Sofia Sans',sans-serif;padding:4px 9px;border-radius:7px;transform:translate(-50%,-140%);white-space:nowrap;box-shadow:0 0 12px #5ad1ff55}
+#logo{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(300px,62vw);opacity:.45;pointer-events:none;z-index:1;filter:drop-shadow(0 0 10px #5ad1ff66);transition:opacity .5s}
+#logo.off{opacity:0}
+#where{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--glass);border:1px solid #5ad1ff44;padding:6px 16px;border-radius:18px;font-size:15px;color:var(--dim);white-space:nowrap;z-index:1;backdrop-filter:blur(8px)}
+#where b{color:var(--neon);font-weight:700;text-shadow:0 0 10px #5ad1ff88}
+#where[hidden],#nav button[hidden]{display:none}
+#nav{position:absolute;left:max(10px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:2}
+#nav button{width:48px;height:48px;border-radius:50%;border:1px solid #5ad1ff66;background:var(--glass);color:var(--ink);font-size:24px;line-height:1;backdrop-filter:blur(8px);box-shadow:0 0 14px #5ad1ff33}
+#nav button:disabled{opacity:.3;cursor:default}
+#hint{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 72px);left:50%;transform:translateX(-50%);background:var(--glass);border:1px solid #5ad1ff33;padding:6px 14px;border-radius:16px;font-size:14px;color:var(--dim);pointer-events:none;transition:opacity .6s;white-space:nowrap;z-index:1}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+</style>
+<main id="main">
+  <img id="logo" src="img/logo.png" alt="Christmas Theater">
+  <div id="where" hidden></div>
+  <div id="nav"><button id="back" aria-label="Back">‹</button><button id="fwd" aria-label="Forward" disabled>›</button><button id="zin" aria-label="Zoom in" hidden>+</button><button id="zout" aria-label="Zoom out" hidden>−</button></div>
+  <div id="load">Opening the hall…</div>
+  <div id="tip" hidden></div>
+  <div class="chip" id="schip" hidden><span id="schipT"></span><button id="enter">Enter ›</button></div>
+  <div class="chip" id="chip" hidden><span id="chipT"></span><button id="go">See the view ›</button></div>
+  <div id="tools" hidden><button class="ghost" id="prev" aria-label="Previous seat">‹ Seat</button><button class="ghost" id="next" aria-label="Next seat">Seat ›</button></div>
+  <div id="hint"></div>
+</main>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id), main=$('main'), NS='http://www.w3.org/2000/svg';
+const D=await (await fetch('site.json')).json();
+const small=()=>Math.min(innerWidth,innerHeight)<700;
+const secName=k=>D.names[k], seatSec={}; for(const [k,ids] of Object.entries(D.sections)) ids.seats.forEach(([i],n)=>seatSec[i]=[k,n]);
+const label=i=>D.labels[i]||`Seat ${seatSec[i][1]+1}`;
+const has=new Set([...D.rendered,...D.pano]), pano=new Set(D.pano);
+const src={overview:()=>'img/overview.webp', sec:k=>`img/sec_${k}.webp`, seat:i=>`img/seat_${i}${small()?'_m':''}.webp`};
+let state=null, cur=null, busy=false, sel=null, selSec=null;
+
+function fit(w,h){const W=main.clientWidth,H=main.clientHeight,s=Math.min(W/w,H/h);return [w*s,h*s];}
+function picEl(url,w,h){const d=document.createElement('div');d.className='pic';const [a,b]=fit(w,h);d.style.width=a+'px';d.style.height=b+'px';
+  const im=new Image();im.src=url;im.alt='';d.append(im);return d;}
+const loadImg=url=>{const im=new Image();im.src=url;return im.decode().catch(()=>{});};
+const svgEl=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+
+// --- the zoom-blur move: a few faded copies scaled a little apart read as motion blur ---
+function blurMove(el,origin,from,to,op0,op1,ms){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const url=el?.querySelector('img')?.src; if(!url) return Promise.resolve();
+  const r=el.getBoundingClientRect(), m=main.getBoundingClientRect();
+  const copies=[0,.06,.12,.18].map((k,n)=>{const c=new Image();c.src=url;c.className='fx';Object.assign(c.style,{left:r.left-m.left+'px',top:r.top-m.top+'px',width:r.width+'px',height:r.height+'px',transformOrigin:origin});main.append(c);
+    return c.animate([{transform:`scale(${from})`,opacity:op0*(n?.45:1),filter:'blur(0px)'},{transform:`scale(${to*(1+k)})`,opacity:op1*(n?.45:1),filter:`blur(${n?3:1}px)`}],{duration:ms,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'}).finished.then(()=>c.remove());});
+  el.style.visibility='hidden'; return Promise.all(copies);
+}
+
+async function show(next,focus,dir){            // dir 1 = going in at focus (0..1 of the old picture), -1 = coming back out
+  if(busy) return; busy=true; sel=selSec=null; for(const c of ['chip','schip','tip']) $(c).hidden=true;
+  const view=build(next), url=view.querySelector('img')?.src;
+  const out=cur&&dir?blurMove(cur,`${focus[0]*100}% ${focus[1]*100}%`,1,dir>0?3.2:.55,1,0,420):null;
+  await Promise.all([url&&loadImg(url),out]); cur?.remove(); cur=view; main.prepend(view); state=next; $('load').hidden=true;
+  if(next.t==='e'&&pano.has(next.i)) startPano(view,next.i);
+  if(view.id==='scroll') view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;   // start looking at the stage
+  if(dir&&url){view.style.opacity=0; const o=dir>0?'50% 50%':`${focus[2]*100}% ${focus[3]*100}%`;
+    await blurMove(view,o,dir>0?.7:1.8,1,.2,1,380); view.style.opacity=1; view.style.visibility='';}
+  ui(); busy=false;
+  const h=next.t==='o'?'overview':next.t==='s'?'section-'+next.k:'seat-'+next.i; if(location.hash.slice(1)!==h) history.replaceState(null,'','#'+h);
+}
+
+// --- overview: invisible tap areas; the chosen section lights up seat by seat ---
+function light(s,k,cls){                        // drawn once on a canvas: 1,384 blurred SVG dots crashed iPhones
+  const pic=s.parentNode; pic.querySelector('canvas.'+cls)?.remove(); if(!k) return;
+  const O=D.overview, c=document.createElement('canvas'), dpr=Math.min(devicePixelRatio||1,2), W=pic.clientWidth, H=pic.clientHeight;
+  c.className=cls; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'), sx=W*dpr/O.w, sy=H*dpr/O.h, r=Math.max(1.2,3.6*sx);
+  g.fillStyle='#5ad1ff'; g.shadowColor='#5ad1ff'; g.shadowBlur=8*sx+4;
+  g.beginPath(); for(const [x,y] of O.pts[k]){g.moveTo(x*sx+r,y*sy);g.arc(x*sx,y*sy,r,0,7);} g.fill();
+  pic.insertBefore(c,s);
+}
+function pickSec(s,k){
+  if(selSec===k) return enterSec(k);
+  selSec=k; light(s,k,'lit'); light(s,null,'hov'); s.querySelectorAll('.slab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
+  $('schipT').textContent=`${secName(k)} · ${D.sections[k].seats.length} seats`; $('schip').hidden=false; navUI();
+}
+function enterSec(k){const c=D.overview.centres[k]; show({t:'s',k},[c[0]/D.overview.w,c[1]/D.overview.h],1);}
+$('enter').onclick=()=>selSec&&enterSec(selSec);
+
+function build(v){
+  if(v.t==='o'){const O=D.overview, d=picEl(src.overview(),O.w,O.h), s=svgEl('svg',{viewBox:`0 0 ${O.w} ${O.h}`});
+    s.innerHTML=``;
+    const hits=svgEl('g'), labels=svgEl('g',{class:'labels'});
+    for(const [k,poly] of Object.entries(O.polys)){const p=svgEl('polygon',{points:poly.map(q=>q.join(',')).join(' '),class:'hit',tabindex:0,'aria-label':secName(k)});
+      p.onclick=()=>pickSec(s,k); p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
+      p.onpointerenter=e=>{if(e.pointerType==='mouse'&&selSec!==k) light(s,k,'hov');}; p.onpointerleave=()=>light(s,null,'hov');
+      hits.append(p); const c=O.centres[k], t=svgEl('text',{x:c[0],y:c[1],class:'slab','data-k':k}); t.textContent=secName(k); labels.append(t);}
+    s.append(hits,labels); d.append(s); return d;}
+  if(v.t==='s'){const S=D.sections[v.k], d=picEl(src.sec(v.k),S.w,S.h), s=svgEl('svg',{viewBox:`0 0 ${S.w} ${S.h}`});
+    s.innerHTML=S.seats.map(([i,x,y])=>`<circle class="dot${has.has(i)?' ok':''}" data-i="${i}" cx="${x}" cy="${y}" r="${S.r}"/>`).join('');
+    const near=e=>{const r=s.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h; let b=null,bd=(S.r*3)**2;
+      for(const q of S.seats){const dd=(q[1]-x)**2+(q[2]-y)**2; if(dd<bd){bd=dd;b=q;}} return b;};
+    s.onpointermove=e=>{if(e.pointerType!=='mouse')return;const q=near(e),t=$('tip');if(!q){t.hidden=true;return;}const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
+      t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
+    s.onpointerleave=()=>$('tip').hidden=true;
+    s.onclick=e=>{const q=near(e); if(!q) return; if(sel?.[0]===q[0]&&has.has(q[0])) return goSeat(q); pick(s,q);};
+    d.append(s);return d;}
+  if(pano.has(v.i)){const p=document.createElement('div');p.id='pano';return p;}
+  const w=document.createElement('div');w.id='scroll';const im=new Image();im.src=src.seat(v.i);im.alt=`View from ${secName(seatSec[v.i][0])}, ${label(v.i)}`;w.append(im);
+  return w;
+}
+
+function pick(s,q){sel=q;s.querySelectorAll('.on').forEach(c=>c.classList.remove('on'));s.querySelector(`[data-i="${q[0]}"]`).classList.add('on');
+  $('chipT').textContent=label(q[0]);$('go').disabled=!has.has(q[0]);$('go').textContent=has.has(q[0])?'See the view ›':'Picture coming soon';$('chip').hidden=false; navUI();}
+function goSeat(q){const S=D.sections[state.k];show({t:'e',i:q[0],k:state.k},[q[1]/S.w,q[2]/S.h],1);}
+$('go').onclick=()=>sel&&goSeat(sel);
+
+function navUI(){const v=state, p=v.t==='e'&&pano.has(v.i);
+  $('back').disabled=v.t==='o'; $('fwd').disabled=!(v.t==='o'?selSec:v.t==='s'?sel&&has.has(sel[0]):false); $('zin').hidden=$('zout').hidden=!p;}
+function ui(){
+  const v=state; $('tools').hidden=v.t!=='e'; navUI(); $('logo').classList.toggle('off',v.t!=='o');
+  $('where').hidden=v.t==='o'; $('where').innerHTML=v.t==='s'?`<b>${secName(v.k)}</b> · choose a seat`:v.t==='e'?`${secName(v.k)} · <b>${label(v.i)}</b>`:'';
+  if(v.t==='e'){const n=near(v.i);$('prev').disabled=n[0]==null;$('next').disabled=n[1]==null;}
+  const h=$('hint'); h.textContent=v.t==='o'?'Tap a section, tap again to enter':v.t==='s'?'Tap a seat (blue seats have a view)':pano.has(v.i)?'Drag to look around, pinch to zoom':'Drag to look around'; h.style.opacity=1; clearTimeout(ui.t); ui.t=setTimeout(()=>h.style.opacity=0,3500);
+}
+function near(i){const list=D.sections[seatSec[i][0]].seats.map(q=>q[0]).filter(j=>has.has(j)), k=list.indexOf(i);return [list[k-1],list[k+1]];}
+const step=d=>{const j=near(state.i)[d>0?1:0]; if(j!=null) show({t:'e',i:j,k:state.k});};
+$('prev').onclick=()=>step(-1); $('next').onclick=()=>step(1);
+addEventListener('keydown',e=>{if(e.key==='Escape')$('back').click();});
+
+$('fwd').onclick=()=>{if(busy||!state)return; if(state.t==='o'&&selSec)enterSec(selSec); else if(state.t==='s'&&sel&&has.has(sel[0]))goSeat(sel);};
+$('back').onclick=()=>{if(busy||!state)return;
+  if(state.t==='e'){const S=D.sections[state.k],q=S.seats.find(z=>z[0]===state.i);show({t:'s',k:state.k},[.5,.5,q[1]/S.w,q[2]/S.h],-1);}
+  else if(state.t==='s'){const c=D.overview.centres[state.k];show({t:'o'},[.5,.5,c[0]/D.overview.w,c[1]/D.overview.h],-1);} };
+
+// --- 360: a seat that has one opens straight into it; three.js loads on first use ---
+let T=null;
+async function startPano(p,i){
+  p.innerHTML='<div id="load">Loading 360°…</div>';
+  T??=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+  const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
+  const cam=new T.PerspectiveCamera(small()&&innerHeight>innerWidth?85:75,1,.1,10), sc=new T.Scene(), sfx=(location.hash.match(/\d([a-z])$/)||['',''])[1], cube=!sfx&&D.cube?.[i];
+  const L=new T.TextureLoader(), an=r.capabilities.getMaxAnisotropy();
+  const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${i}_${small()?'m_':''}${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
+  for(const t of texs){t.colorSpace=T.SRGBColorSpace; t.anisotropy=an;}   // sharpest the graphics card offers
+  if(!p.isConnected){r.dispose();texs.forEach(t=>t.dispose());return;}
+  p.innerHTML=''; p.append(r.domElement);
+  let mat=null;
+  if(cube){   // six 90-degree pictures, as rendered (no stitching); film grain is added here, live, so the files need not store it
+    const U={K:{value:cube.k},time:{value:0}}; texs.forEach((t,k)=>U['t'+k]={value:t});
+    const F=[['1.,0.,0.','0.,0.,1.'],['-1.,0.,0.','0.,0.,1.'],['0.,1.,0.','0.,0.,1.'],['0.,-1.,0.','0.,0.,1.'],['0.,0.,1.','0.,-1.,0.'],['0.,0.,-1.','0.,1.,0.']].map(([f,u],k)=>`face(t${k},d,dx,dy,vec3(${f}),vec3(${u}))`);
+    mat=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,
+      vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`uniform sampler2D t0,t1,t2,t3,t4,t5;uniform float K,time;varying vec3 vDir;
+vec4 face(sampler2D s,vec3 d,vec3 dx,vec3 dy,vec3 f,vec3 up){vec3 r=cross(f,up);float z=dot(d,f);vec2 q=vec2(dot(d,r),dot(d,up));   // same mapping as the renders; gradients keep mip levels right at the face edges
+  vec2 gx=.5*K*(vec2(dot(dx,r),dot(dx,up))*z-q*dot(dx,f))/(z*z), gy=.5*K*(vec2(dot(dy,r),dot(dy,up))*z-q*dot(dy,f))/(z*z);
+  return textureGrad(s,.5+.5*K*q/z,gx,gy);}
+void main(){vec3 d=normalize(vec3(vDir.x,-vDir.z,vDir.y)),dx=dFdx(d),dy=dFdy(d),a=abs(d);vec4 c;
+  if(a.x>=a.y&&a.x>=a.z) c=d.x>0.?${F[0]}:${F[1]}; else if(a.y>=a.z) c=d.y>0.?${F[2]}:${F[3]}; else c=d.z>0.?${F[4]}:${F[5]};
+  float n=fract(sin(dot(floor(gl_FragCoord.xy)+fract(time*7.1)*vec2(97.,61.),vec2(12.9898,78.233)))*43758.5453);
+  c.rgb+=c.rgb*clamp(.1+n,0.,1.)*.12;   // the build model's film grain (FilmPass .12)
+  gl_FragColor=linearToOutputTexel(c);}`});
+    sc.add(new T.Mesh(new T.BoxGeometry(2,2,2),mat));
+  } else { const g=new T.SphereGeometry(5,64,32); g.scale(-1,1,1); sc.add(new T.Mesh(g,new T.MeshBasicMaterial({map:texs[0]}))); }
+  let lon=-90,lat=0,drag=null;                     // three.js -z = the stage
+  const sz=()=>{if(r.domElement.width!==Math.round(p.clientWidth*r.getPixelRatio())){r.setSize(p.clientWidth,p.clientHeight);cam.aspect=p.clientWidth/p.clientHeight;cam.updateProjectionMatrix();}};
+  const pts=new Map(); let pinch=null;
+  const zoom=f=>{cam.fov=Math.max(25,Math.min(100,f));cam.updateProjectionMatrix();};
+  const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1]);};
+  p.onpointerdown=e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);p.setPointerCapture(e.pointerId);
+    if(pts.size===2){pinch=[gap(),cam.fov];drag=null;} else drag=[e.clientX,e.clientY,lon,lat];};
+  p.onpointermove=e=>{if(!pts.has(e.pointerId))return; pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pinch&&pts.size===2) return zoom(pinch[1]*pinch[0]/gap());
+    if(!drag)return;const k=cam.fov/p.clientHeight;lon=drag[2]-(e.clientX-drag[0])*k;lat=Math.max(-85,Math.min(85,drag[3]+(e.clientY-drag[1])*k));};
+  p.onpointerup=p.onpointercancel=e=>{pts.delete(e.pointerId);pinch=null;drag=null;};
+  p.onwheel=e=>{e.preventDefault();zoom(cam.fov+e.deltaY*.03);};
+  $('zin').onclick=()=>zoom(cam.fov-10); $('zout').onclick=()=>zoom(cam.fov+10);
+  r.setAnimationLoop(t=>{if(!p.isConnected){r.setAnimationLoop(null);r.dispose();texs.forEach(x=>x.dispose());mat?.dispose();return;}
+    if(mat) mat.uniforms.time.value=t/1e3; sz();const ph=T.MathUtils.degToRad(90-lat),th=T.MathUtils.degToRad(lon);cam.lookAt(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));r.render(sc,cam);});
+}
+
+function route(){const h=location.hash.slice(1);
+  if(h.startsWith('seat-')&&seatSec[parseInt(h.slice(5))]&&has.has(parseInt(h.slice(5)))){const i=parseInt(h.slice(5));return {t:'e',i,k:seatSec[i][0],b:(h.match(/\d([a-z])$/)||[])[1]};}
+  if(h.startsWith('section-')&&D.sections[h.slice(8)]) return {t:'s',k:h.slice(8)};
+  return {t:'o'};}
+addEventListener('hashchange',()=>{const v=route(); if(!state||v.t!==state.t||v.k!==state.k||v.i!==state.i||v.b!==state.b) show(v);});
+addEventListener('resize',()=>{if(busy||!state||state.t==='e'&&pano.has(state.i))return;const v=build(state);cur.replaceWith(v);cur=v;});
+show(route());
+}
+</script>
+</body>
+</html>
