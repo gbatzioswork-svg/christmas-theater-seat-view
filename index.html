@@ -36,9 +36,9 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 .hov{opacity:.45}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @keyframes pulse{from{opacity:.65}to{opacity:1}}
-.seatglow{fill:#5ad1ff66;stroke:#d8f6ff;stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 0 8px #5ad1ff) drop-shadow(0 0 20px #5ad1ff);pointer-events:none;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{fill:#5ad1ff33;stroke:#9fe6ff;stroke-width:2;animation:none}
-@keyframes pulse{50%{fill:#5ad1ff99}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
-.dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{fill:#fff;stroke:var(--neon);stroke-width:5;filter:drop-shadow(0 0 6px var(--neon))}
+.seatglow{position:absolute;pointer-events:none;mix-blend-mode:screen;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{opacity:.55;animation:none}
+@keyframes pulse{50%{opacity:.7}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
+.dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{opacity:0}
 #scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;display:flex;scrollbar-width:thin}
 #scroll img{flex:none;height:100%;width:auto;max-width:none;margin:auto;display:block}
 #pano{position:absolute;inset:0;background:#000;touch-action:none;cursor:grab}
@@ -148,11 +148,11 @@ function build(v){
       hits.append(p); const c=O.centres[k], t=svgEl('text',{x:c[0],y:c[1],class:'slab','data-k':k}); t.textContent=secName(k); labels.append(t);}
     s.append(hits,labels); d.append(s); return d;}
   if(v.t==='s'){const S=D.sections[v.k], d=picEl(src.sec(v.k),S.w,S.h), s=svgEl('svg',{viewBox:`0 0 ${S.w} ${S.h}`});
-    s.innerHTML=S.seats.map(([i,x,y])=>`<circle class="dot${has.has(i)?' ok':''}" data-i="${i}" cx="${x}" cy="${y}" r="${S.r}"/>`).join('');
+    s.innerHTML=S.seats.map(([i,x,y])=>`<circle class="dot${has.has(i)?' ok':''}" data-i="${i}" cx="${x}" cy="${y}" r="${S.r*.3}"/>`).join('');
     const mid=i=>{const p=S.shapes[i];let x=0,y=0;for(let j=0;j<p.length;j+=2){x+=p[j];y+=p[j+1];}return [x*2/p.length,y*2/p.length];};
     const near=e=>{const r=s.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h; let b=null,bd=(S.r*6)**2;   // the chair nearest the finger, generous reach
       for(const q of S.seats){const [u,v]=mid(q[0]),dd=(u-x)**2+(v-y)**2; if(dd<bd){bd=dd;b=q;}} return b;};
-    const glow=(q,cls)=>{s.querySelector('.seatglow.'+cls)?.remove(); if(!q) return; const p=S.shapes[q[0]], g=svgEl('polygon',{class:'seatglow '+cls,points:p.join(' ')}); s.append(g);};
+    const glow=(q,cls)=>seatGlow(s,S,q,cls);
     s.onpointerleave=()=>{$('tip').hidden=true; glow(null,'hov');};
     s.onpointermove=e=>{if(e.pointerType!=='mouse')return;const q=near(e),t=$('tip');glow(q&&q[0]!==sel?.[0]?q:null,'hov');if(!q){t.hidden=true;return;}const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
       t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
@@ -163,8 +163,24 @@ function build(v){
   return w;
 }
 
+// the chair itself glows: its own pixels in the section picture (inside its outline) become blue light with a soft aura; no shapes drawn
+function seatGlow(s,S,q,cls){
+  const pic=s.parentNode; pic.querySelector('canvas.seatglow.'+cls)?.remove(); if(!q) return;
+  const img=pic.querySelector('img'), p=S.shapes[q[0]], xs=p.filter((_,j)=>j%2===0), ys=p.filter((_,j)=>j%2), pad=40;
+  const x0=Math.min(...xs)-pad, y0=Math.min(...ys)-pad, w=Math.max(...xs)+pad-x0, h=Math.max(...ys)+pad-y0;
+  const m=document.createElement('canvas'); m.width=w; m.height=h; const g=m.getContext('2d');
+  g.beginPath(); for(let j=0;j<p.length;j+=2) g[j?'lineTo':'moveTo'](p[j]-x0,p[j+1]-y0); g.closePath(); g.clip();
+  g.drawImage(img,img.naturalWidth/S.w*x0,img.naturalHeight/S.h*y0,img.naturalWidth/S.w*w,img.naturalHeight/S.h*h,0,0,w,h);
+  const d=g.getImageData(0,0,w,h), a=d.data;                       // brightness of the chair -> blue light; the dark floor stays dark
+  for(let k=0;k<a.length;k+=4){const l=(a[k]*.5+a[k+1]*.3+a[k+2]*.2)/255, v=Math.min(1,Math.max(0,(l-.025)*9+(a[k]-a[k+2])/255*2.5)); a[k]=120;a[k+1]=220;a[k+2]=255;a[k+3]=v*255;}
+  g.putImageData(d,0,0);
+  const c=document.createElement('canvas'), sc=pic.clientWidth/S.w; c.className='seatglow '+cls; c.width=w*2; c.height=h*2;
+  Object.assign(c.style,{left:x0*sc+'px',top:y0*sc+'px',width:w*sc+'px',height:h*sc+'px'});
+  const o=c.getContext('2d'); o.scale(2,2); o.shadowColor='#3ab8ff'; o.shadowBlur=24; o.drawImage(m,0,0); o.drawImage(m,0,0); o.shadowBlur=6; o.drawImage(m,0,0);
+  pic.append(c);
+}
 function pick(s,q){sel=q;s.querySelectorAll('.on').forEach(c=>c.classList.remove('on'));s.querySelector(`[data-i="${q[0]}"]`).classList.add('on');
-  s.querySelectorAll('.seatglow').forEach(g=>g.remove()); s.append(svgEl('polygon',{class:'seatglow sel',points:D.sections[state.k].shapes[q[0]].join(' ')}));   // the whole chair lights up
+  seatGlow(s,D.sections[state.k],null,'hov'); seatGlow(s,D.sections[state.k],q,'sel');   // the whole chair lights up
   $('chipT').textContent=label(q[0]);$('go').disabled=!has.has(q[0]);$('go').textContent=has.has(q[0])?'See the view ›':'Picture coming soon';$('chip').hidden=false; navUI();}
 function goSeat(q){const S=D.sections[state.k];show({t:'e',i:q[0],k:state.k},[q[1]/S.w,q[2]/S.h],1);}
 $('go').onclick=()=>sel&&goSeat(sel);
