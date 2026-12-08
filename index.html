@@ -30,12 +30,15 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 .pic svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 .hit{fill:transparent;cursor:pointer;outline:none}
 .slab{fill:#eaf2ffcc;font:800 30px 'Sofia Sans',sans-serif;text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:#000c;stroke-width:6;transition:fill .3s}
-.slab.on{fill:#fff;filter:drop-shadow(0 0 10px var(--neon))}
+.slab.on{opacity:0}
 .pic canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .lit{animation:rise .45s ease-out both,pulse 1.6s .45s ease-in-out infinite alternate}
 .hov{opacity:.45}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @keyframes pulse{from{opacity:.65}to{opacity:1}}
+.seltag{position:absolute;transform:translate(-50%,-135%);pointer-events:none;background:var(--glass);border:1px solid var(--neon);color:#fff;font:800 15px 'Sofia Sans',sans-serif;padding:6px 13px;border-radius:10px;white-space:nowrap;box-shadow:0 0 18px #5ad1ff88,inset 0 0 12px #5ad1ff33;text-shadow:0 0 8px #5ad1ff;animation:tagin .35s ease-out;z-index:2;backdrop-filter:blur(6px)}
+.seltag.sec{transform:translate(-50%,-50%);font-size:clamp(15px,2.2vw,22px);padding:8px 18px;border-radius:14px}.seltag small{display:block;font-weight:600;font-size:.7em;color:var(--dim);text-shadow:none;text-align:center}
+@keyframes tagin{from{opacity:0;scale:.8}}
 .seatglow{position:absolute;pointer-events:none;mix-blend-mode:screen;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{opacity:.55;animation:none}
 @keyframes pulse{50%{opacity:.7}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
 .dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{opacity:0}
@@ -132,7 +135,8 @@ function light(s,k,cls){                        // drawn once on a canvas: 1,384
 light.gap={};
 function pickSec(s,k){
   if(selSec===k) return enterSec(k);
-  selSec=k; light(s,k,'lit'); light(s,null,'hov'); s.querySelectorAll('.slab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
+  selSec=k; light(s,k,'lit'); light(s,null,'hov');
+  {const c=D.overview.centres[k]; tag(s.parentNode,c[0]/D.overview.w,c[1]/D.overview.h,`${secName(k)}<small>${D.sections[k].seats.length} seats</small>`,'sec');} s.querySelectorAll('.slab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
   $('schipT').textContent=`${secName(k)} · ${D.sections[k].seats.length} seats`; $('schip').hidden=false; navUI();
 }
 function enterSec(k){const c=D.overview.centres[k]; show({t:'s',k},[c[0]/D.overview.w,c[1]/D.overview.h],1);}
@@ -179,8 +183,13 @@ function seatGlow(s,S,q,cls){
   const o=c.getContext('2d'); o.scale(2,2); o.shadowColor='#3ab8ff'; o.shadowBlur=24; o.drawImage(m,0,0); o.drawImage(m,0,0); o.shadowBlur=6; o.drawImage(m,0,0);
   pic.append(c);
 }
+// a glowing label that pops up over what was chosen (placed in % of the picture, so it stays put on resize)
+function tag(pic,x,y,html,cls=''){pic.querySelector('.seltag')?.remove(); if(html==null) return; const t=document.createElement('div'); t.className='seltag '+cls;
+  t.style.left=x*100+'%'; t.style.top=y*100+'%'; t.innerHTML=html; pic.append(t);}
 function pick(s,q){sel=q;s.querySelectorAll('.on').forEach(c=>c.classList.remove('on'));s.querySelector(`[data-i="${q[0]}"]`).classList.add('on');
   seatGlow(s,D.sections[state.k],null,'hov'); seatGlow(s,D.sections[state.k],q,'sel');   // the whole chair lights up
+  {const S=D.sections[state.k],p=S.shapes[q[0]],ys=p.filter((_,j)=>j%2),xs=p.filter((_,j)=>j%2===0); $('tip').hidden=true;
+   tag(s.parentNode,(Math.min(...xs)+Math.max(...xs))/2/S.w,Math.min(...ys)/S.h,label(q[0]).replace(/&/g,'&amp;').replace(/</g,'&lt;'));}
   $('chipT').textContent=label(q[0]);$('go').disabled=!has.has(q[0]);$('go').textContent=has.has(q[0])?'See the view ›':'Picture coming soon';$('chip').hidden=false; navUI();}
 function goSeat(q){const S=D.sections[state.k];show({t:'e',i:q[0],k:state.k},[q[1]/S.w,q[2]/S.h],1);}
 $('go').onclick=()=>sel&&goSeat(sel);
