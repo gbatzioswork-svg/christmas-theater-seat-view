@@ -29,6 +29,7 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 .pic img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
 .pic svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 .hit{fill:transparent;cursor:pointer;outline:none}
+*{-webkit-tap-highlight-color:transparent}.hit:focus,.hit:focus-visible,svg:focus{outline:none}svg,.pic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* no grey tap box flashing over a section or seat */
 .slab{fill:#eaf2ffcc;font:800 30px 'Sofia Sans',sans-serif;text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:#000c;stroke-width:6;transition:fill .3s}
 .slab.on{opacity:0}
 .pic canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
