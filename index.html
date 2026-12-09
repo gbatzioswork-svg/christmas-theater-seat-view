@@ -262,13 +262,13 @@ async function startPano(p,i){
   const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
   const cam=new T.PerspectiveCamera(small()&&innerHeight>innerWidth?95:85,1,.1,10), sc=new T.Scene(), sfx=(location.hash.match(/\d([a-z])$/)||['',''])[1], cube=!sfx&&D.cube?.[i];
   const L=new T.TextureLoader(), an=r.capabilities.getMaxAnisotropy();
-  const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${cube.f??i}_${small()?'m_':''}${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
+  const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${cube.f??i}_t_${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
   for(const t of texs){t.colorSpace=T.SRGBColorSpace; t.anisotropy=an;}   // sharpest the graphics card offers
   if(!p.isConnected){r.dispose();texs.forEach(t=>t.dispose());return;}
   p.innerHTML=''; p.append(r.domElement); r.domElement.animate([{filter:'blur(16px)',opacity:0,transform:'scale(1.08)'},{filter:'blur(0)',opacity:1,transform:'scale(1)'}],{duration:750,easing:'cubic-bezier(.2,0,.2,1)'});
   let mat=null;
   if(cube){   // six 90-degree pictures, as rendered (no stitching); film grain is added here, live, so the files need not store it
-    const U={K:{value:cube.k},time:{value:0}}; texs.forEach((t,k)=>U['t'+k]={value:t});
+    var U={K:{value:cube.k},time:{value:0}}; texs.forEach((t,k)=>U['t'+k]={value:t});
     const F=[['1.,0.,0.','0.,0.,1.'],['-1.,0.,0.','0.,0.,1.'],['0.,1.,0.','0.,0.,1.'],['0.,-1.,0.','0.,0.,1.'],['0.,0.,1.','0.,-1.,0.'],['0.,0.,-1.','0.,1.,0.']].map(([f,u],k)=>`face(t${k},d,dx,dy,vec3(${f}),vec3(${u}))`);
     mat=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,
       vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -282,6 +282,11 @@ void main(){vec3 d=normalize(vec3(vDir.x,-vDir.z,vDir.y)),dx=dFdx(d),dy=dFdy(d),
   c.rgb+=c.rgb*clamp(.1+n,0.,1.)*.12;   // the build model's film grain (FilmPass .12)
   gl_FragColor=linearToOutputTexel(c);}`});
     sc.add(new T.Mesh(new T.BoxGeometry(2,2,2),mat));
+    r.domElement.style.filter='blur(6px)';   // preview is soft on purpose; sharpens when the full faces land
+    Promise.all(['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${cube.f??i}_${small()?'m_':''}${n}.webp`))).then(full=>{
+      if(!p.isConnected) return full.forEach(t=>t.dispose());
+      full.forEach((t,k)=>{t.colorSpace=T.SRGBColorSpace; t.anisotropy=an; U['t'+k].value.dispose(); U['t'+k].value=t;});
+      r.domElement.animate([{filter:'blur(6px)'},{filter:'blur(0)'}],{duration:500,easing:'ease-out'}); r.domElement.style.filter='';});
   } else { const g=new T.SphereGeometry(5,64,32); g.scale(-1,1,1); sc.add(new T.Mesh(g,new T.MeshBasicMaterial({map:texs[0]}))); }
   let [lon,lat]=cube?.a??[-90,0],drag=null;        // starts looking at the stage (direction stored per seat)
   const sz=()=>{if(r.domElement.width!==Math.round(p.clientWidth*r.getPixelRatio())){r.setSize(p.clientWidth,p.clientHeight);cam.aspect=p.clientWidth/p.clientHeight;cam.updateProjectionMatrix();}};
