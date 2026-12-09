@@ -55,8 +55,10 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 #tools .ghost{background:var(--glass);color:var(--ink);border:1px solid #5ad1ff55;box-shadow:none;backdrop-filter:blur(8px)}
 #tools .ghost:disabled{opacity:.35}
 #tip{position:absolute;pointer-events:none;background:var(--glass);border:1px solid var(--neon);color:var(--ink);font:700 13px 'Sofia Sans',sans-serif;padding:4px 9px;border-radius:7px;transform:translate(-50%,-140%);white-space:nowrap;box-shadow:0 0 12px #5ad1ff55}
-#logo{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(300px,62vw);opacity:.45;pointer-events:none;z-index:1;filter:drop-shadow(0 0 10px #5ad1ff66);transition:opacity .5s}
-#logo.off{opacity:0}
+#logo{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:min(130px,30vw);opacity:.4;cursor:pointer;z-index:3;filter:drop-shadow(0 0 8px #5ad1ff66);transition:opacity .3s}
+#logo:hover{opacity:.75}
+#home h1{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);margin:0;z-index:2;text-align:center;font:800 clamp(20px,3.4vw,38px)/1.15 'Sofia Sans',sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 0 18px #5ad1ff,0 0 40px #5ad1ff88;pointer-events:none;width:92vw}
+#home h1 small{display:block;font-size:.5em;font-weight:600;letter-spacing:.3em;color:var(--dim);text-transform:uppercase;text-shadow:none;margin-top:6px}
 #where{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--glass);border:1px solid #5ad1ff44;padding:6px 16px;border-radius:18px;font-size:15px;color:var(--dim);white-space:nowrap;z-index:1;backdrop-filter:blur(8px)}
 #where b{color:var(--neon);font-weight:700;text-shadow:0 0 10px #5ad1ff88}
 #where[hidden],#nav button[hidden]{display:none}
@@ -67,7 +69,7 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
 </style>
 <main id="main">
-  <img id="logo" src="img/logo.png" alt="Christmas Theater">
+  <img id="logo" src="img/logo.png" alt="Christmas Theater, home" title="Home">
   <div id="where" hidden></div>
   <div id="nav"><button id="back" aria-label="Back">‹</button><button id="fwd" aria-label="Forward" disabled>›</button><button id="zin" aria-label="Zoom in" hidden>+</button><button id="zout" aria-label="Zoom out" hidden>−</button></div>
   <div id="load">Opening the hall…</div>
@@ -86,7 +88,7 @@ const small=()=>Math.min(innerWidth,innerHeight)<700;
 const secName=k=>D.names[k], seatSec={}; for(const [k,ids] of Object.entries(D.sections)) ids.seats.forEach(([i],n)=>seatSec[i]=[k,n]);
 const label=i=>D.labels[i]||`Seat ${seatSec[i][1]+1}`;
 const has=new Set([...D.rendered,...D.pano]), pano=new Set(D.pano);
-const src={overview:()=>'img/overview.webp', sec:k=>`img/sec_${k}.webp`, seat:i=>`img/seat_${i}${small()?'_m':''}.webp`};
+const src={home:()=>'img/home.webp',overview:()=>'img/overview.webp', sec:k=>`img/sec_${k}.webp`, seat:i=>`img/seat_${i}${small()?'_m':''}.webp`};
 let state=null, cur=null, busy=false, sel=null, selSec=null, mouse=false;   // mouse: hover chooses, click goes in; touch: tap chooses, tap again goes in
 
 function fit(w,h){const W=main.clientWidth,H=main.clientHeight,s=Math.min(W/w,H/h);return [w*s,h*s];}
@@ -115,14 +117,15 @@ async function show(next,focus,dir){            // dir 1 = going in at focus (0.
   if(dir&&url){view.style.opacity=0; const o=dir>0?'50% 50%':`${focus[2]*100}% ${focus[3]*100}%`;
     await blurMove(view,o,dir>0?.75:1.6,1,0,1,650,14,0); view.style.opacity=1; view.style.visibility='';}
   ui(); busy=false;
-  const h=next.t==='o'?'overview':next.t==='s'?'section-'+next.k:'seat-'+next.i; if(location.hash.slice(1)!==h) history.replaceState(null,'','#'+h);
+  const h=next.t==='h'?'home':next.t==='o'?'overview':next.t==='s'?'section-'+next.k:'seat-'+next.i; if(location.hash.slice(1)!==h) history.replaceState(null,'','#'+h);
 }
 
 // --- overview: invisible tap areas; the chosen section lights up seat by seat ---
-function light(s,k,cls){                        // drawn once on a canvas: 1,384 blurred SVG dots crashed iPhones
+let homeLit=false;
+function light(s,k,cls,O=D.overview){                        // drawn once on a canvas: 1,384 blurred SVG dots crashed iPhones
   const pic=s.parentNode; pic.querySelector('canvas.'+cls)?.remove(); if(!k) return;
-  const O=D.overview, c=document.createElement('canvas'), dpr=Math.min(devicePixelRatio||1,2), W=pic.clientWidth, H=pic.clientHeight;
-  c.className=cls; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'), sx=W*dpr/O.w, sy=H*dpr/O.h, P=O.pts[k];
+  const c=document.createElement('canvas'), dpr=Math.min(devicePixelRatio||1,2), W=pic.clientWidth, H=pic.clientHeight;
+  c.className=cls; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'), sx=W*dpr/O.w, sy=H*dpr/O.h, P=k==='all'?O.pts:O.pts[k];
   const gap=light.gap[k]??=(()=>{const d=P.slice(0,300).map(([x,y])=>{let m=1e9;for(const [u,v] of P){const e=(u-x)**2+(v-y)**2;if(e>0&&e<m)m=e;}return Math.sqrt(m);}).sort((a,b)=>a-b);return d[d.length>>1]||6;})();
   const r=Math.max(1.5,gap*.62*sx), hov=cls==='hov';
   const dots=rr=>{g.beginPath(); for(const [x,y] of P){g.moveTo(x*sx+rr,y*sy);g.arc(x*sx,y*sy,rr,0,7);}};
@@ -144,11 +147,18 @@ function enterSec(k){const c=D.overview.centres[k]; show({t:'s',k},[c[0]/D.overv
 $('enter').onclick=()=>selSec&&enterSec(selSec);
 
 function build(v){
+  if(v.t==='h'){const H=D.home, d=picEl(src.home(),H.w,H.h), s=svgEl('svg',{viewBox:`0 0 ${H.w} ${H.h}`}); d.id='home';
+    const t=document.createElement('h1'); t.innerHTML='Christmas Theater<small>Seating Selection Platform</small>'; d.append(t);
+    const hit=svgEl('rect',{x:0,y:0,width:H.w,height:H.h,class:'hit','aria-label':'Enter the hall',tabindex:0}); s.append(hit); d.append(s);
+    const on=()=>{if(!homeLit){homeLit=true;light(s,'all','lit',H);}}, go=()=>show({t:'o'},[.5,.5],1);
+    hit.onpointerenter=e=>{if(e.pointerType==='mouse'){mouse=true;on();}}; hit.onpointerleave=e=>{if(e.pointerType==='mouse'){homeLit=false;light(s,null,'lit');}};
+    hit.onpointerup=e=>{if(e.pointerType==='mouse') return go(); if(homeLit) return go(); on();};   // mouse: click goes in; touch: first tap lights the hall, second goes in
+    hit.onkeydown=e=>e.key==='Enter'&&go(); homeLit=false; return d;}
   if(v.t==='o'){const O=D.overview, d=picEl(src.overview(),O.w,O.h), s=svgEl('svg',{viewBox:`0 0 ${O.w} ${O.h}`});
     s.innerHTML=``;
     const hits=svgEl('g'), labels=svgEl('g',{class:'labels'});
     for(const [k,poly] of Object.entries(O.polys)){const p=svgEl('polygon',{points:poly.map(q=>q.join(',')).join(' '),class:'hit',tabindex:0,'aria-label':secName(k)});
-      p.onclick=()=>mouse?enterSec(k):pickSec(s,k); p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
+      p.onpointerup=e=>{if(e.pointerType==='mouse') return enterSec(k); pickSec(s,k);}; p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
       p.onpointerenter=e=>{mouse=e.pointerType==='mouse'; if(mouse&&selSec!==k) pickSec(s,k);}; p.onpointerdown=e=>mouse=e.pointerType==='mouse';
       hits.append(p); const c=O.centres[k], t=svgEl('text',{x:c[0],y:c[1],class:'slab','data-k':k}); t.textContent=secName(k); labels.append(t);}
     s.append(hits,labels); d.append(s); return d;}
@@ -162,7 +172,7 @@ function build(v){
     s.onpointermove=e=>{if(e.pointerType!=='mouse')return;mouse=true;const q=near(e),t=$('tip');t.hidden=true;if(q&&q[0]!==sel?.[0]) pick(s,q);return;const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
       t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
     s.onpointerdown=e=>mouse=e.pointerType==='mouse';
-    s.onclick=e=>{const q=near(e); if(!q) return; if((mouse||sel?.[0]===q[0])&&has.has(q[0])) return goSeat(q); pick(s,q);};
+    s.onpointerup=e=>{const q=near(e); if(!q) return; if((e.pointerType==='mouse'||sel?.[0]===q[0])&&has.has(q[0])) return goSeat(q); pick(s,q);};
     d.append(s);return d;}
   if(pano.has(v.i)){const p=document.createElement('div');p.id='pano';return p;}
   const w=document.createElement('div');w.id='scroll';const im=new Image();im.src=src.seat(v.i);im.alt=`View from ${secName(seatSec[v.i][0])}, ${label(v.i)}`;w.append(im);
@@ -197,22 +207,24 @@ function goSeat(q){const S=D.sections[state.k];show({t:'e',i:q[0],k:state.k},[q[
 $('go').onclick=()=>sel&&goSeat(sel);
 
 function navUI(){const v=state, p=v.t==='e'&&pano.has(v.i);
-  $('back').disabled=v.t==='o'; $('fwd').disabled=!(v.t==='o'?selSec:v.t==='s'?sel&&has.has(sel[0]):false); $('zin').hidden=$('zout').hidden=!p;}
+  $('back').disabled=v.t==='h'; $('fwd').disabled=!(v.t==='h'||(v.t==='o'?selSec:v.t==='s'?sel&&has.has(sel[0]):false)); $('zin').hidden=$('zout').hidden=!p;}
 function ui(){
-  const v=state; $('tools').hidden=v.t!=='e'; navUI(); $('logo').classList.toggle('off',v.t!=='o');
-  $('where').hidden=v.t==='o'; $('where').innerHTML=v.t==='s'?`<b>${secName(v.k)}</b> · choose a seat`:v.t==='e'?`${secName(v.k)} · <b>${label(v.i)}</b>`:'';
+  const v=state; $('tools').hidden=v.t!=='e'; navUI(); 
+  $('where').hidden=v.t==='o'||v.t==='h'; $('where').innerHTML=v.t==='s'?`<b>${secName(v.k)}</b> · choose a seat`:v.t==='e'?`${secName(v.k)} · <b>${label(v.i)}</b>`:'';
   if(v.t==='e'){const n=near(v.i);$('prev').disabled=n[0]==null;$('next').disabled=n[1]==null;}
-  const h=$('hint'); h.textContent=v.t==='o'?'Tap a section, tap again to enter':v.t==='s'?'Tap a seat (blue seats have a view)':pano.has(v.i)?'Drag to look around, pinch to zoom':'Drag to look around'; h.style.opacity=1; clearTimeout(ui.t); ui.t=setTimeout(()=>h.style.opacity=0,3500);
+  const h=$('hint'); h.textContent=v.t==='h'?(matchMedia('(pointer:fine)').matches?'Click the hall to start':'Tap the hall, tap again to start'):v.t==='o'?'Tap a section, tap again to enter':v.t==='s'?'Tap a seat (blue seats have a view)':pano.has(v.i)?'Drag to look around, pinch to zoom':'Drag to look around'; h.style.opacity=1; clearTimeout(ui.t); ui.t=setTimeout(()=>h.style.opacity=0,3500);
 }
 function near(i){const list=D.sections[seatSec[i][0]].seats.map(q=>q[0]).filter(j=>has.has(j)), k=list.indexOf(i);return [list[k-1],list[k+1]];}
 const step=d=>{const j=near(state.i)[d>0?1:0]; if(j!=null) show({t:'e',i:j,k:state.k});};
 $('prev').onclick=()=>step(-1); $('next').onclick=()=>step(1);
 addEventListener('keydown',e=>{if(e.key==='Escape')$('back').click();});
 
-$('fwd').onclick=()=>{if(busy||!state)return; if(state.t==='o'&&selSec)enterSec(selSec); else if(state.t==='s'&&sel&&has.has(sel[0]))goSeat(sel);};
+$('fwd').onclick=()=>{if(busy||!state)return; if(state.t==='h') show({t:'o'},[.5,.5],1); else if(state.t==='o'&&selSec)enterSec(selSec); else if(state.t==='s'&&sel&&has.has(sel[0]))goSeat(sel);};
 $('back').onclick=()=>{if(busy||!state)return;
   if(state.t==='e'){const S=D.sections[state.k],q=S.seats.find(z=>z[0]===state.i);show({t:'s',k:state.k},[.5,.5,q[1]/S.w,q[2]/S.h],-1);}
-  else if(state.t==='s'){const c=D.overview.centres[state.k];show({t:'o'},[.5,.5,c[0]/D.overview.w,c[1]/D.overview.h],-1);} };
+  else if(state.t==='s'){const c=D.overview.centres[state.k];show({t:'o'},[.5,.5,c[0]/D.overview.w,c[1]/D.overview.h],-1);}
+  else if(state.t==='o') show({t:'h'},[.5,.5,.5,.5],-1); };
+$('logo').onclick=()=>{if(!busy&&state?.t!=='h') show({t:'h'},[.5,.5,.5,.5],-1);};
 
 // --- 360: a seat that has one opens straight into it; three.js loads on first use ---
 let T=null;
@@ -263,7 +275,8 @@ void main(){vec3 d=normalize(vec3(vDir.x,-vDir.z,vDir.y)),dx=dFdx(d),dy=dFdy(d),
 function route(){const h=location.hash.slice(1);
   if(h.startsWith('seat-')&&seatSec[parseInt(h.slice(5))]&&has.has(parseInt(h.slice(5)))){const i=parseInt(h.slice(5));return {t:'e',i,k:seatSec[i][0],b:(h.match(/\d([a-z])$/)||[])[1]};}
   if(h.startsWith('section-')&&D.sections[h.slice(8)]) return {t:'s',k:h.slice(8)};
-  return {t:'o'};}
+  if(h==='overview') return {t:'o'};
+  return {t:'h'};}
 addEventListener('hashchange',()=>{const v=route(); if(!state||v.t!==state.t||v.k!==state.k||v.i!==state.i||v.b!==state.b) show(v);});
 addEventListener('resize',()=>{if(busy||!state||state.t==='e'&&pano.has(state.i))return;const v=build(state);cur.replaceWith(v);cur=v;});
 show(route());
