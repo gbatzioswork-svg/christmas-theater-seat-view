@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Christmas Theater seat view: a theatre seat in ice-blue light, with a small star above -->
+  <defs>
+    <radialGradient id="g" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#11243b"/><stop offset="1" stop-color="#05070c"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <g fill="none" stroke="#5ad1ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+    <path d="M21 42V27a11 11 0 0 1 22 0v15"/>
+    <path d="M16 37v10M48 37v10M16 47h32"/>
+  </g>
+  <path d="M32 7l2 4.4 4.8.5-3.6 3.2 1 4.7L32 17.4 27.8 19.8l1-4.7-3.6-3.2 4.8-.5z" fill="#eaf8ff" filter="url(#glow)"/>
+</svg>
