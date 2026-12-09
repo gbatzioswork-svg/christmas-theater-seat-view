@@ -41,7 +41,7 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 @keyframes tagin{from{opacity:0;scale:.8}}
 .seatglow{position:absolute;pointer-events:none;mix-blend-mode:screen;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{opacity:.55;animation:none}
 @keyframes pulse{50%{opacity:.7}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
-.dot{fill:#eaf2ff40}.dot.ok{fill:var(--neon)}.dot.on{opacity:0}
+.dot{display:none}.dot.ok{fill:var(--neon)}.dot.on{opacity:0}
 #scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;display:flex;scrollbar-width:thin}
 #scroll img{flex:none;height:100%;width:auto;max-width:none;margin:auto;display:block}
 #pano{position:absolute;inset:0;background:#000;touch-action:none;cursor:grab}
@@ -87,7 +87,7 @@ const secName=k=>D.names[k], seatSec={}; for(const [k,ids] of Object.entries(D.s
 const label=i=>D.labels[i]||`Seat ${seatSec[i][1]+1}`;
 const has=new Set([...D.rendered,...D.pano]), pano=new Set(D.pano);
 const src={overview:()=>'img/overview.webp', sec:k=>`img/sec_${k}.webp`, seat:i=>`img/seat_${i}${small()?'_m':''}.webp`};
-let state=null, cur=null, busy=false, sel=null, selSec=null;
+let state=null, cur=null, busy=false, sel=null, selSec=null, mouse=false;   // mouse: hover chooses, click goes in; touch: tap chooses, tap again goes in
 
 function fit(w,h){const W=main.clientWidth,H=main.clientHeight,s=Math.min(W/w,H/h);return [w*s,h*s];}
 function picEl(url,w,h){const d=document.createElement('div');d.className='pic';const [a,b]=fit(w,h);d.style.width=a+'px';d.style.height=b+'px';
@@ -96,24 +96,24 @@ const loadImg=url=>{const im=new Image();im.src=url;return im.decode().catch(()=
 const svgEl=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
 
 // --- the zoom-blur move: a few faded copies scaled a little apart read as motion blur ---
-function blurMove(el,origin,from,to,op0,op1,ms){
+function blurMove(el,origin,from,to,op0,op1,ms,b0=0,b1=10){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   const url=el?.querySelector('img')?.src; if(!url) return Promise.resolve();
   const r=el.getBoundingClientRect(), m=main.getBoundingClientRect();
   const copies=[0,.06,.12,.18].map((k,n)=>{const c=new Image();c.src=url;c.className='fx';Object.assign(c.style,{left:r.left-m.left+'px',top:r.top-m.top+'px',width:r.width+'px',height:r.height+'px',transformOrigin:origin});main.append(c);
-    return c.animate([{transform:`scale(${from})`,opacity:op0*(n?.45:1),filter:'blur(0px)'},{transform:`scale(${to*(1+k)})`,opacity:op1*(n?.45:1),filter:`blur(${n?3:1}px)`}],{duration:ms,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'}).finished.then(()=>c.remove());});
+    return c.animate([{transform:`scale(${from})`,opacity:op0*(n?.4:1),filter:`blur(${b0*(n?1.5:1)}px)`},{transform:`scale(${to*(1+k)})`,opacity:op1*(n?.4:1),filter:`blur(${b1*(n?1.5:1)}px)`}],{duration:ms,easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'}).finished.then(()=>c.remove());});
   el.style.visibility='hidden'; return Promise.all(copies);
 }
 
 async function show(next,focus,dir){            // dir 1 = going in at focus (0..1 of the old picture), -1 = coming back out
   if(busy) return; busy=true; sel=selSec=null; for(const c of ['chip','schip','tip']) $(c).hidden=true;
   const view=build(next), url=view.querySelector('img')?.src;
-  const out=cur&&dir?blurMove(cur,`${focus[0]*100}% ${focus[1]*100}%`,1,dir>0?3.2:.55,1,0,420):null;
+  const out=cur&&dir?blurMove(cur,`${focus[0]*100}% ${focus[1]*100}%`,1,dir>0?2.6:.6,1,0,700,0,14):null;
   await Promise.all([url&&loadImg(url),out]); cur?.remove(); cur=view; main.prepend(view); state=next; $('load').hidden=true;
   if(next.t==='e'&&pano.has(next.i)) startPano(view,next.i);
   if(view.id==='scroll') view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;   // start looking at the stage
   if(dir&&url){view.style.opacity=0; const o=dir>0?'50% 50%':`${focus[2]*100}% ${focus[3]*100}%`;
-    await blurMove(view,o,dir>0?.7:1.8,1,.2,1,380); view.style.opacity=1; view.style.visibility='';}
+    await blurMove(view,o,dir>0?.75:1.6,1,0,1,650,14,0); view.style.opacity=1; view.style.visibility='';}
   ui(); busy=false;
   const h=next.t==='o'?'overview':next.t==='s'?'section-'+next.k:'seat-'+next.i; if(location.hash.slice(1)!==h) history.replaceState(null,'','#'+h);
 }
@@ -148,8 +148,8 @@ function build(v){
     s.innerHTML=``;
     const hits=svgEl('g'), labels=svgEl('g',{class:'labels'});
     for(const [k,poly] of Object.entries(O.polys)){const p=svgEl('polygon',{points:poly.map(q=>q.join(',')).join(' '),class:'hit',tabindex:0,'aria-label':secName(k)});
-      p.onclick=()=>pickSec(s,k); p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
-      p.onpointerenter=e=>{if(e.pointerType==='mouse'&&selSec!==k) light(s,k,'hov');}; p.onpointerleave=()=>light(s,null,'hov');
+      p.onclick=()=>mouse?enterSec(k):pickSec(s,k); p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
+      p.onpointerenter=e=>{mouse=e.pointerType==='mouse'; if(mouse&&selSec!==k) pickSec(s,k);}; p.onpointerdown=e=>mouse=e.pointerType==='mouse';
       hits.append(p); const c=O.centres[k], t=svgEl('text',{x:c[0],y:c[1],class:'slab','data-k':k}); t.textContent=secName(k); labels.append(t);}
     s.append(hits,labels); d.append(s); return d;}
   if(v.t==='s'){const S=D.sections[v.k], d=picEl(src.sec(v.k),S.w,S.h), s=svgEl('svg',{viewBox:`0 0 ${S.w} ${S.h}`});
@@ -159,9 +159,10 @@ function build(v){
       for(const q of S.seats){const [u,v]=mid(q[0]),dd=(u-x)**2+(v-y)**2; if(dd<bd){bd=dd;b=q;}} return b;};
     const glow=(q,cls)=>seatGlow(s,S,q,cls);
     s.onpointerleave=()=>{$('tip').hidden=true; glow(null,'hov');};
-    s.onpointermove=e=>{if(e.pointerType!=='mouse')return;const q=near(e),t=$('tip');glow(q&&q[0]!==sel?.[0]?q:null,'hov');if(!q){t.hidden=true;return;}const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
+    s.onpointermove=e=>{if(e.pointerType!=='mouse')return;mouse=true;const q=near(e),t=$('tip');t.hidden=true;if(q&&q[0]!==sel?.[0]) pick(s,q);return;const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
       t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
-    s.onclick=e=>{const q=near(e); if(!q) return; if(sel?.[0]===q[0]&&has.has(q[0])) return goSeat(q); pick(s,q);};
+    s.onpointerdown=e=>mouse=e.pointerType==='mouse';
+    s.onclick=e=>{const q=near(e); if(!q) return; if((mouse||sel?.[0]===q[0])&&has.has(q[0])) return goSeat(q); pick(s,q);};
     d.append(s);return d;}
   if(pano.has(v.i)){const p=document.createElement('div');p.id='pano';return p;}
   const w=document.createElement('div');w.id='scroll';const im=new Image();im.src=src.seat(v.i);im.alt=`View from ${secName(seatSec[v.i][0])}, ${label(v.i)}`;w.append(im);
@@ -219,12 +220,12 @@ async function startPano(p,i){
   p.innerHTML='<div id="load">Loading 360°…</div>';
   T??=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
   const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
-  const cam=new T.PerspectiveCamera(small()&&innerHeight>innerWidth?85:75,1,.1,10), sc=new T.Scene(), sfx=(location.hash.match(/\d([a-z])$/)||['',''])[1], cube=!sfx&&D.cube?.[i];
+  const cam=new T.PerspectiveCamera(small()&&innerHeight>innerWidth?95:85,1,.1,10), sc=new T.Scene(), sfx=(location.hash.match(/\d([a-z])$/)||['',''])[1], cube=!sfx&&D.cube?.[i];
   const L=new T.TextureLoader(), an=r.capabilities.getMaxAnisotropy();
   const texs=await Promise.all(cube?['px','nx','py','ny','pz','nz'].map(n=>L.loadAsync(`img/cube_${cube.f??i}_${small()?'m_':''}${n}.webp`)):[L.loadAsync(`img/pano_${i}${sfx.replace(/./,'_$&')}.webp`)]);
   for(const t of texs){t.colorSpace=T.SRGBColorSpace; t.anisotropy=an;}   // sharpest the graphics card offers
   if(!p.isConnected){r.dispose();texs.forEach(t=>t.dispose());return;}
-  p.innerHTML=''; p.append(r.domElement);
+  p.innerHTML=''; p.append(r.domElement); r.domElement.animate([{filter:'blur(16px)',opacity:0,transform:'scale(1.08)'},{filter:'blur(0)',opacity:1,transform:'scale(1)'}],{duration:750,easing:'cubic-bezier(.2,0,.2,1)'});
   let mat=null;
   if(cube){   // six 90-degree pictures, as rendered (no stitching); film grain is added here, live, so the files need not store it
     const U={K:{value:cube.k},time:{value:0}}; texs.forEach((t,k)=>U['t'+k]={value:t});
@@ -242,7 +243,7 @@ void main(){vec3 d=normalize(vec3(vDir.x,-vDir.z,vDir.y)),dx=dFdx(d),dy=dFdy(d),
   gl_FragColor=linearToOutputTexel(c);}`});
     sc.add(new T.Mesh(new T.BoxGeometry(2,2,2),mat));
   } else { const g=new T.SphereGeometry(5,64,32); g.scale(-1,1,1); sc.add(new T.Mesh(g,new T.MeshBasicMaterial({map:texs[0]}))); }
-  let lon=-90,lat=0,drag=null;                     // three.js -z = the stage
+  let [lon,lat]=cube?.a??[-90,0],drag=null;        // starts looking at the stage (direction stored per seat)
   const sz=()=>{if(r.domElement.width!==Math.round(p.clientWidth*r.getPixelRatio())){r.setSize(p.clientWidth,p.clientHeight);cam.aspect=p.clientWidth/p.clientHeight;cam.updateProjectionMatrix();}};
   const pts=new Map(); let pinch=null;
   const zoom=f=>{cam.fov=Math.max(25,Math.min(100,f));cam.updateProjectionMatrix();};
