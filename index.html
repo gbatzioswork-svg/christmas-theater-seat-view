@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Christmas Theater · Seating Selection Platform</title>
 <meta name="description" content="See the view from every seat of the Christmas Theater in 360° before you book.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="icon-180.png" type="image/png"><link rel="apple-touch-icon" href="icon-180.png">
@@ -32,7 +32,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <style>
 main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#0c1830,var(--bg) 70%)}
-.pic{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.pic{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none;transform-origin:0 0}
+html,body{touch-action:none;overscroll-behavior:none}
 .pic img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
 .pic svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 .hit{fill:transparent;cursor:pointer;outline:none}
@@ -44,8 +45,8 @@ main{position:relative;flex:1;height:100%;overflow:hidden;background:radial-grad
 .hov{opacity:.45}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @keyframes pulse{from{opacity:.65}to{opacity:1}}
-.seltag{position:absolute;transform:translate(-50%,-135%);pointer-events:none;background:var(--glass);border:1px solid var(--neon);color:#fff;font:800 15px 'Sofia Sans',sans-serif;padding:6px 13px;border-radius:10px;white-space:nowrap;box-shadow:0 0 18px #5ad1ff88,inset 0 0 12px #5ad1ff33;text-shadow:0 0 8px #5ad1ff;animation:tagin .35s ease-out;z-index:2;backdrop-filter:blur(6px)}
-.seltag.sec{transform:translate(-50%,-50%);font-size:clamp(15px,2.2vw,22px);padding:8px 18px;border-radius:14px}.seltag small{display:block;font-weight:600;font-size:.7em;color:var(--dim);text-shadow:none;text-align:center}
+.seltag{position:absolute;transform:translate(-50%,-135%) scale(calc(1/var(--z,1)));transform-origin:50% 135%;pointer-events:none;background:var(--glass);border:1px solid var(--neon);color:#fff;font:800 15px 'Sofia Sans',sans-serif;padding:6px 13px;border-radius:10px;white-space:nowrap;box-shadow:0 0 18px #5ad1ff88,inset 0 0 12px #5ad1ff33;text-shadow:0 0 8px #5ad1ff;animation:tagin .35s ease-out;z-index:2;backdrop-filter:blur(6px)}
+.seltag.sec{transform:translate(-50%,-50%) scale(calc(1/var(--z,1)));transform-origin:50% 50%;font-size:clamp(15px,2.2vw,22px);padding:8px 18px;border-radius:14px}.seltag small{display:block;font-weight:600;font-size:.7em;color:var(--dim);text-shadow:none;text-align:center}
 @keyframes tagin{from{opacity:0;scale:.8}}
 .seatglow{position:absolute;pointer-events:none;mix-blend-mode:screen;animation:pulse 1.6s ease-in-out infinite}.seatglow.hov{opacity:.55;animation:none}
 @keyframes pulse{50%{opacity:.7}}canvas.lit{animation:aura 2.4s ease-in-out infinite}@keyframes aura{50%{opacity:.75}}
@@ -101,7 +102,26 @@ let state=null, cur=null, busy=false, sel=null, selSec=null, mouse=false;   // m
 
 function fit(w,h){const W=main.clientWidth,H=main.clientHeight,s=Math.min(W/w,H/h);return [w*s,h*s];}
 function picEl(url,w,h){const d=document.createElement('div');d.className='pic';const [a,b]=fit(w,h);d.style.width=a+'px';d.style.height=b+'px';
-  const im=new Image();im.src=url;im.alt='';d.append(im);return d;}
+  const im=new Image();im.src=url;im.alt='';d.append(im);zoomable(d);return d;}
+// pinch / wheel zoom and drag on the picture only: buttons, logo and menus stay where they are
+function zoomable(d){
+  let z=1,tx=0,ty=0,last=null; const P=new Map();
+  const set=()=>{z=Math.min(6,Math.max(1,z)); const w=d.offsetWidth*(z-1),h=d.offsetHeight*(z-1); tx=Math.min(w/2,Math.max(-w/2,tx)); ty=Math.min(h/2,Math.max(-h/2,ty));
+    d.style.setProperty('--z',z); d.style.transform=`translate(-50%,-50%) translate(${tx}px,${ty}px) translate(${d.offsetWidth/2}px,${d.offsetHeight/2}px) scale(${z}) translate(${-d.offsetWidth/2}px,${-d.offsetHeight/2}px)`;};
+  const at=(f,cx,cy)=>{const r=d.getBoundingClientRect(), ox=cx-(r.left+r.width/2), oy=cy-(r.top+r.height/2), nz=Math.min(6,Math.max(1,z*f)), k=nz/z; tx+=ox*(1-k); ty+=oy*(1-k); z=nz; set();};
+  d.addEventListener('wheel',e=>{e.preventDefault(); at(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),e.clientX,e.clientY);},{passive:false});
+  d.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]); d.moved=false; last=null;});
+  d.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return; const o=P.get(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]);
+    if(P.size===2){const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]), m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      if(last){at(g/last[0],m[0],m[1]); tx+=m[0]-last[1][0]; ty+=m[1]-last[1][1]; set();} last=[g,m]; d.moved=true;}
+    else if(e.buttons&&z>1){const dx=e.clientX-o[0],dy=e.clientY-o[1]; if(Math.abs(dx)+Math.abs(dy)>0){tx+=dx;ty+=dy;set(); if(Math.hypot(dx,dy)>1) d.movedPx=(d.movedPx||0)+Math.hypot(dx,dy); if(d.movedPx>8) d.moved=true;}}});
+  const up=e=>{P.delete(e.pointerId); if(P.size<2) last=null; if(!P.size) setTimeout(()=>{d.movedPx=0;},0);};
+  d.addEventListener('pointerup',up); d.addEventListener('pointercancel',up);
+  d.addEventListener('dblclick',()=>{z=1;tx=ty=0;set();});
+  for(const ev of ['gesturestart','gesturechange']) d.addEventListener(ev,e=>e.preventDefault());   // Safari's own page zoom
+}
+addEventListener('wheel',e=>{if(e.ctrlKey) e.preventDefault();},{passive:false});   // no page zoom from trackpad pinch on PC
+for(const ev of ['gesturestart','gesturechange']) document.addEventListener(ev,e=>e.preventDefault());
 const loadImg=url=>{const im=new Image();im.src=url;return im.decode().catch(()=>{});};
 const svgEl=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
 
@@ -160,13 +180,13 @@ function build(v){
     const hit=svgEl('rect',{x:0,y:0,width:H.w,height:H.h,class:'hit','aria-label':'Enter the hall',tabindex:0}); s.append(hit); d.append(s);
     const on=()=>{if(!homeLit){homeLit=true;light(s,'all','lit',H);}}, go=()=>show({t:'o'},[.5,.5],1);
     hit.onpointerenter=e=>{if(e.pointerType==='mouse'){mouse=true;on();}}; hit.onpointerleave=e=>{if(e.pointerType==='mouse'){homeLit=false;light(s,null,'lit');}};
-    hit.onpointerup=e=>{if(e.pointerType==='mouse') return go(); if(homeLit) return go(); on();};   // mouse: click goes in; touch: first tap lights the hall, second goes in
+    hit.onpointerup=e=>{if(d.moved) return; if(e.pointerType==='mouse') return go(); if(homeLit) return go(); on();};   // mouse: click goes in; touch: first tap lights the hall, second goes in
     hit.onkeydown=e=>e.key==='Enter'&&go(); homeLit=false; return d;}
   if(v.t==='o'){const O=D.overview, d=picEl(src.overview(),O.w,O.h), s=svgEl('svg',{viewBox:`0 0 ${O.w} ${O.h}`});
     s.innerHTML=``;
     const hits=svgEl('g'), labels=svgEl('g',{class:'labels'});
     for(const [k,poly] of Object.entries(O.polys)){const p=svgEl('polygon',{points:poly.map(q=>q.join(',')).join(' '),class:'hit',tabindex:0,'aria-label':secName(k)});
-      p.onpointerup=e=>{if(e.pointerType==='mouse') return enterSec(k); pickSec(s,k);}; p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
+      p.onpointerup=e=>{if(s.parentNode.moved) return; if(e.pointerType==='mouse') return enterSec(k); pickSec(s,k);}; p.onkeydown=e=>e.key==='Enter'&&pickSec(s,k);
       p.onpointerenter=e=>{mouse=e.pointerType==='mouse'; if(mouse&&selSec!==k) pickSec(s,k);}; p.onpointerdown=e=>mouse=e.pointerType==='mouse';
       hits.append(p); const c=O.centres[k], t=svgEl('text',{x:c[0],y:c[1],class:'slab','data-k':k}); t.textContent=secName(k); labels.append(t);}
     s.append(hits,labels); d.append(s); return d;}
@@ -180,7 +200,7 @@ function build(v){
     s.onpointermove=e=>{if(e.pointerType!=='mouse')return;mouse=true;const q=near(e),t=$('tip');t.hidden=true;if(q&&q[0]!==sel?.[0]) pick(s,q);return;const r=s.getBoundingClientRect(),m=main.getBoundingClientRect();
       t.hidden=false;t.textContent=label(q[0]);t.style.left=r.left-m.left+q[1]/S.w*r.width+'px';t.style.top=r.top-m.top+q[2]/S.h*r.height+'px';};
     s.onpointerdown=e=>mouse=e.pointerType==='mouse';
-    s.onpointerup=e=>{const q=near(e); if(!q) return; if((e.pointerType==='mouse'||sel?.[0]===q[0])&&has.has(q[0])) return goSeat(q); pick(s,q);};
+    s.onpointerup=e=>{if(s.parentNode.moved) return; const q=near(e); if(!q) return; if((e.pointerType==='mouse'||sel?.[0]===q[0])&&has.has(q[0])) return goSeat(q); pick(s,q);};
     d.append(s);return d;}
   if(pano.has(v.i)){const p=document.createElement('div');p.id='pano';return p;}
   const w=document.createElement('div');w.id='scroll';const im=new Image();im.src=src.seat(v.i);im.alt=`View from ${secName(seatSec[v.i][0])}, ${label(v.i)}`;w.append(im);
